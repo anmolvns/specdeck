@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__PAGE_TITLE__</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..600,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@__SWAGGER_UI_VERSION__/swagger-ui.css">
+  <script>
+    (() => {
+      const key = __THEME_STORAGE_KEY__;
+      const savedTheme = localStorage.getItem(key);
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = savedTheme || (prefersDark ? "dark" : "light");
+    })();
+  </script>
+  <style>__DOCS_CSS__</style>
+</head>
+<body>
+  <div class="docs-shell">
+    <header class="mobile-header">
+      <a class="brand-lockup" href="#overview" aria-label="SpecDeck overview">
+        <span class="brand-mark">SD</span>
+        <span>
+          <span class="brand-title">__LOGO_TEXT__</span>
+          <span class="brand-subtitle">OpenAPI Dashboard</span>
+        </span>
+      </a>
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
+        <span class="material-symbols-outlined" data-theme-icon aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <nav class="sidebar" aria-label="API navigation">
+      <a class="brand-lockup" href="#overview" aria-label="SpecDeck overview">
+        <span class="brand-mark">SD</span>
+        <span>
+          <span class="brand-title">__LOGO_TEXT__</span>
+          <span class="brand-subtitle">OpenAPI Dashboard</span>
+        </span>
+      </a>
+
+      <section class="nav-section">
+        <p class="nav-title">Workspace</p>
+        <a class="nav-link active" href="#overview">
+          <span class="nav-link-main"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span>Overview</span>
+        </a>
+        <a class="nav-link" href="#api-explorer">
+          <span class="nav-link-main"><span class="material-symbols-outlined" aria-hidden="true">terminal</span>API Explorer</span>
+        </a>
+        <a class="nav-link" href="#schemas" data-schema-link>
+          <span class="nav-link-main"><span class="material-symbols-outlined" aria-hidden="true">schema</span>Schemas</span>
+        </a>
+        <a class="nav-link" href="#" data-json-link>
+          <span class="nav-link-main"><span class="material-symbols-outlined" aria-hidden="true">data_object</span>OpenAPI JSON</span>
+        </a>
+      </section>
+
+      <section class="nav-section">
+        <p class="nav-title">API Sections</p>
+        <div class="nav-tree" id="api-section-tree">
+          <p class="nav-loading">Loading API sections...</p>
+        </div>
+      </section>
+
+      <div class="sidebar-foot">
+        <span class="version-chip"><span class="material-symbols-outlined" aria-hidden="true">bolt</span>SpecDeck</span>
+        <p>Swagger UI, tuned for large API references and daily developer use.</p>
+      </div>
+    </nav>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1>__API_TITLE__</h1>
+          <span class="version-chip" id="header-version">__API_VERSION_LABEL__</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
+            <span class="material-symbols-outlined" data-theme-icon aria-hidden="true">dark_mode</span>
+          </button>
+          <span class="env-chip"><span class="env-dot" aria-hidden="true"></span>__ENVIRONMENT_LABEL__</span>
+          <button class="authorize-action" type="button" data-auth-open>
+            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+            Authorize
+          </button>
+          <a class="link-action" href="#" data-json-link>
+            <span class="material-symbols-outlined" aria-hidden="true">data_object</span>
+            OpenAPI JSON
+          </a>
+          __LOGOUT_FORM__
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="hero" id="overview">
+          <div class="hero-copy">
+            <p class="eyebrow">Developer API workspace</p>
+            <h2>Readable docs for APIs with real surface area.</h2>
+            <p>__API_INTRO__</p>
+          </div>
+
+          <div class="stats-grid" aria-label="API summary">
+            <article class="stat-card">
+              <span class="material-symbols-outlined" aria-hidden="true">api</span>
+              <div>
+                <p class="stat-label">Endpoints</p>
+                <p class="stat-value" id="stat-endpoints">...</p>
+              </div>
+            </article>
+            <article class="stat-card">
+              <span class="material-symbols-outlined" aria-hidden="true">sell</span>
+              <div>
+                <p class="stat-label">Tags</p>
+                <p class="stat-value" id="stat-tags">...</p>
+              </div>
+            </article>
+            <article class="stat-card">
+              <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
+              <div>
+                <p class="stat-label">Schemas</p>
+                <p class="stat-value" id="stat-schemas">...</p>
+              </div>
+            </article>
+            <article class="stat-card">
+              <span class="material-symbols-outlined" aria-hidden="true">vpn_key</span>
+              <div>
+                <p class="stat-label">Auth</p>
+                <p class="stat-value" id="stat-auth">...</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="explorer" id="api-explorer" aria-labelledby="explorer-heading">
+          <div class="explorer-header">
+            <div>
+              <h3 id="explorer-heading">API Explorer</h3>
+              <p>Search, authorize, inspect schemas, and send requests from one place.</p>
+            </div>
+            <button class="version-chip auth-chip" type="button" data-auth-open>
+              <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
+              Request auth
+            </button>
+          </div>
+
+          <div class="swagger-frame">
+            <div class="browser-bar" aria-hidden="true">
+              <div class="browser-dots"><span></span><span></span><span></span></div>
+              <div class="browser-url" data-openapi-label>/openapi.json</div>
+            </div>
+            <div id="swagger-ui"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="auth-modal" id="bearer-auth-modal" aria-hidden="true">
+    <div class="auth-modal-backdrop" data-auth-close></div>
+    <section class="auth-modal-panel" role="dialog" aria-modal="true" aria-labelledby="bearer-auth-title">
+      <div class="auth-modal-header">
+        <div>
+          <p class="auth-modal-eyebrow">HTTP Bearer</p>
+          <h2 id="bearer-auth-title">Authorize requests</h2>
+        </div>
+        <button class="icon-button" type="button" data-auth-close aria-label="Close authorization dialog">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <label class="auth-field">
+        <span>Bearer token</span>
+        <textarea id="bearer-token-input" autocomplete="off" spellcheck="false" placeholder="Paste access token"></textarea>
+      </label>
+      <p class="auth-status" id="bearer-auth-status"></p>
+      <div class="auth-modal-actions">
+        <button class="secondary-button" type="button" id="bearer-token-clear">Logout</button>
+        <button class="primary-button" type="button" id="bearer-token-save">Authorize</button>
+        <button class="secondary-button" type="button" data-auth-close>Close</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@__SWAGGER_UI_VERSION__/swagger-ui-bundle.js"></script>
+  <script>
+    window.SpecDeck = {
+      openapiUrl: __OPENAPI_URL__,
+      jsonUrl: __JSON_URL__,
+      themeStorageKey: __THEME_STORAGE_KEY__,
+      tokenStorageKey: __TOKEN_STORAGE_KEY__
+    };
+  </script>
+  <script>__APP_JS__</script>
+</body>
+</html>

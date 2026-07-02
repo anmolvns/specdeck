@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to SpecDeck will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows semantic versioning once it reaches `1.0.0`.
+
+## [0.1.0] - 2026-06-24
+
+### Added
+
+- Initial SpecDeck renderer.
+- FastAPI `mount_specdeck` helper.
+- Responsive OpenAPI dashboard shell powered by Swagger UI.
+- Theme switching, API summary metrics, sidebar tag navigation, schema jumping,
+  case-insensitive filtering, and bearer-token persistence.
+- MIT license and publishable Python package scaffold.
+

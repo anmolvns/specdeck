@@ -10,9 +10,18 @@
   let currentSpec = null;
   let currentAnalysis = null;
 
+  const mergeParameters = (pathParameters, operationParameters) => {
+    const parameters = new Map();
+    [...pathParameters, ...operationParameters].forEach((parameter) => {
+      if (parameter?.name && parameter.in) parameters.set(`${parameter.in}:${parameter.name}`, parameter);
+    });
+    return [...parameters.values()];
+  };
+
   const extractOperations = (spec) => {
     const operations = [];
     Object.entries(spec.paths || {}).forEach(([path, methods]) => {
+      const pathParameters = Array.isArray(methods?.parameters) ? methods.parameters : [];
       Object.entries(methods || {}).forEach(([method, operation]) => {
         const methodKey = method.toLowerCase();
         if (!operationMethods.has(methodKey) || !operation) return;
@@ -23,8 +32,9 @@
           summary: operation.summary || operation.operationId || "",
           description: operation.description || "",
           tags: Array.isArray(operation.tags) ? operation.tags : [],
+          group: Array.isArray(operation.tags) && operation.tags.length ? operation.tags[0] : "API",
           deprecated: Boolean(operation.deprecated),
-          parameters: Array.isArray(operation.parameters) ? operation.parameters : [],
+          parameters: mergeParameters(pathParameters, Array.isArray(operation.parameters) ? operation.parameters : []),
           requestBody: operation.requestBody || null,
           responses: operation.responses || {},
           security: operation.security
@@ -46,7 +56,10 @@
     Object.entries(pathValues).forEach(([name, value]) => {
       resolvedPath = resolvedPath.replace(`{${name}}`, encodeURIComponent(value));
     });
-    const url = new URL(`${normalizedBase}${resolvedPath.startsWith("/") ? "" : "/"}${resolvedPath}`);
+    const url = new URL(
+      `${normalizedBase}${resolvedPath.startsWith("/") ? "" : "/"}${resolvedPath}`,
+      window.location.origin
+    );
     Object.entries(queryValues).forEach(([name, value]) => {
       if (value !== undefined && value !== null && String(value) !== "") url.searchParams.set(name, value);
     });
@@ -78,7 +91,7 @@
 
   const renderStats = (spec, analysis, operations) => {
     const schemes = spec.components?.securitySchemes || {};
-    const tagNames = new Set(operations.flatMap((operation) => operation.tags));
+    const tagNames = new Set(operations.map((operation) => operation.group));
     setText("stat-endpoints", String(analysis?.counts?.endpoints ?? operations.length));
     setText("stat-tags", String(analysis?.counts?.tags ?? tagNames.size));
     setText("stat-schemas", String(analysis?.counts?.schemas ?? Object.keys(spec.components?.schemas || {}).length));
@@ -92,8 +105,8 @@
     clear(tree);
     const groups = analysis?.groups?.length
       ? analysis.groups.map((group) => ({ name: group.name, count: group.count }))
-      : [...new Set(operations.flatMap((operation) => operation.tags.length ? operation.tags : ["API"]))]
-        .map((name) => ({ name, count: operations.filter((operation) => operation.tags.includes(name)).length }));
+      : [...new Set(operations.map((operation) => operation.group))]
+        .map((name) => ({ name, count: operations.filter((operation) => operation.group === name).length }));
     if (!groups.length) {
       tree.append(create("p", "nav-loading", "No API sections found."));
       return;
@@ -112,7 +125,7 @@
     if (!list) return;
     clear(list);
     const normalizedQuery = query.trim().toLowerCase();
-    const matching = operations.filter((operation) => [operation.method, operation.path, operation.summary, ...operation.tags]
+    const matching = operations.filter((operation) => [operation.method, operation.path, operation.summary, operation.group, ...operation.tags]
       .join(" ").toLowerCase().includes(normalizedQuery));
     if (!matching.length) {
       list.append(create("p", "nav-loading", "No endpoints match this search."));
@@ -245,10 +258,10 @@
       const bodyText = bodyInput?.value.trim() || "";
       if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
       if (bodyText && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
-      const url = buildRequestUrl(server.value, operation.path, pathValues, queryValues);
       send.disabled = true;
       response.textContent = "Sending request...";
       try {
+        const url = buildRequestUrl(server.value, operation.path, pathValues, queryValues);
         const started = performance.now();
         const fetchResponse = await fetch(url, {
           method: operation.method,

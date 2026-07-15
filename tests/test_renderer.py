@@ -18,7 +18,11 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
     asset_path = str(files("specdeck.assets").joinpath("specdeck.js"))
     script = textwrap.dedent(
         f"""
-        global.window = {{ SpecDeck: {{}}, addEventListener: () => {{}} }};
+        global.window = {{
+          SpecDeck: {{}},
+          location: {{ origin: "http://localhost" }},
+          addEventListener: () => {{}}
+        }};
         class HTMLElement {{}}
         class HTMLInputElement extends HTMLElement {{}}
         class HTMLButtonElement extends HTMLElement {{}}
@@ -47,12 +51,16 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
           servers: [{{ url: "https://api.example.test" }}],
           paths: {{
             "/orders/{{order_id}}": {{
+              parameters: [
+                {{ name: "order_id", in: "path", required: true, schema: {{ type: "string" }} }},
+                {{ name: "expand", in: "query", schema: {{ type: "string" }} }}
+              ],
               get: {{
                 summary: "Get order",
                 tags: ["orders"],
                 parameters: [
                   {{ name: "order_id", in: "path", required: true, schema: {{ type: "integer" }} }},
-                  {{ name: "expand", in: "query", schema: {{ type: "string" }} }}
+                  {{ name: "include", in: "query", schema: {{ type: "string" }} }}
                 ],
                 responses: {{ "200": {{ description: "OK" }} }}
               }}
@@ -62,7 +70,7 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
 
         const operations = window.SpecDeckUI.extractOperations(spec);
         const url = window.SpecDeckUI.buildRequestUrl(
-          "https://api.example.test",
+          "/api/v1",
           "/orders/{{order_id}}",
           {{ order_id: "42" }},
           {{ expand: "items" }}
@@ -70,6 +78,11 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
         console.log(JSON.stringify({{
           count: operations.length,
           id: operations[0].id,
+          parameters: operations[0].parameters.map((parameter) => ({{
+            name: parameter.name,
+            in: parameter.in,
+            type: parameter.schema?.type
+          }})),
           servers: window.SpecDeckUI.resolveServers(spec),
           url
         }}));
@@ -82,8 +95,13 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
     assert output == {
         "count": 1,
         "id": "GET /orders/{order_id}",
+        "parameters": [
+            {"name": "order_id", "in": "path", "type": "integer"},
+            {"name": "expand", "in": "query", "type": "string"},
+            {"name": "include", "in": "query", "type": "string"},
+        ],
         "servers": ["https://api.example.test"],
-        "url": "https://api.example.test/orders/42?expand=items",
+        "url": "http://localhost/api/v1/orders/42?expand=items",
     }
 
 

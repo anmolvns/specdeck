@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Public+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300..600,0..1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@__SWAGGER_UI_VERSION__/swagger-ui.css">
   <script>
     (() => {
       const key = __THEME_STORAGE_KEY__;
@@ -135,25 +134,42 @@
           </div>
         </section>
 
-        <section class="explorer" id="api-explorer" aria-labelledby="explorer-heading">
-          <div class="explorer-header">
-            <div>
-              <h3 id="explorer-heading">API Explorer</h3>
-              <p>Search, authorize, inspect schemas, and send requests from one place.</p>
+        <section class="dashboard-grid" id="api-explorer" aria-label="API dashboard">
+          <article class="panel panel-large">
+            <div class="panel-header">
+              <div>
+                <h3>Endpoint Inventory</h3>
+                <p>Search and inspect operations from the OpenAPI document.</p>
+              </div>
+              <input class="search-input" id="endpoint-search" type="search" placeholder="Search endpoints">
             </div>
-            <button class="version-chip auth-chip" type="button" data-auth-open>
-              <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
-              Request auth
-            </button>
-          </div>
+            <div class="endpoint-list" id="endpoint-list"></div>
+          </article>
 
-          <div class="swagger-frame">
-            <div class="browser-bar" aria-hidden="true">
-              <div class="browser-dots"><span></span><span></span><span></span></div>
-              <div class="browser-url" data-openapi-label>/openapi.json</div>
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h3>Quality Checks</h3>
+                <p>Issues detected from the OpenAPI description.</p>
+              </div>
             </div>
-            <div id="swagger-ui"></div>
-          </div>
+            <div class="quality-list" id="quality-list"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h3>Schemas</h3>
+                <p>Component models exposed by the API.</p>
+              </div>
+            </div>
+            <div class="schema-list" id="schema-list"></div>
+          </article>
+        </section>
+
+        <section class="operation-workspace" aria-label="Operation workspace">
+          <article class="panel operation-detail" id="operation-detail"></article>
+          <article class="panel request-runner" id="request-runner"></article>
         </section>
       </div>
     </main>
@@ -184,15 +200,15 @@
     </section>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@__SWAGGER_UI_VERSION__/swagger-ui-bundle.js"></script>
   <script>
     window.SpecDeck = {
       openapiUrl: __OPENAPI_URL__,
       jsonUrl: __JSON_URL__,
+      analysisUrl: __ANALYSIS_URL__,
+      requestProxyUrl: __REQUEST_PROXY_URL__,
       themeStorageKey: __THEME_STORAGE_KEY__,
       tokenStorageKey: __TOKEN_STORAGE_KEY__
     };
   </script>
-  <script>__APP_JS__</script>
 </body>
 </html>

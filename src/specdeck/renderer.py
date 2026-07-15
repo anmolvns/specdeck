@@ -21,8 +21,6 @@ def render_specdeck_html(config: SpecDeckConfig | None = None, **overrides: obje
     return (
         _asset_text("template.html")
         .replace("__DOCS_CSS__", _asset_text("specdeck.css"))
-        .replace("__APP_JS__", _asset_text("specdeck.js"))
-        .replace("__SWAGGER_UI_VERSION__", escape(resolved_config.swagger_ui_version))
         .replace("__PAGE_TITLE__", escape(f"{resolved_config.title} Docs"))
         .replace("__LOGO_TEXT__", escape(resolved_config.logo_text))
         .replace("__API_TITLE__", escape(resolved_config.title))
@@ -31,6 +29,8 @@ def render_specdeck_html(config: SpecDeckConfig | None = None, **overrides: obje
         .replace("__ENVIRONMENT_LABEL__", escape(resolved_config.environment))
         .replace("__OPENAPI_URL__", _json_script_literal(resolved_config.openapi_url))
         .replace("__JSON_URL__", _json_script_literal(json_url))
+        .replace("__ANALYSIS_URL__", _json_script_literal(resolved_config.analysis_url))
+        .replace("__REQUEST_PROXY_URL__", _json_script_literal(resolved_config.request_proxy_url))
         .replace("__THEME_STORAGE_KEY__", _json_script_literal(resolved_config.theme_storage_key))
         .replace("__TOKEN_STORAGE_KEY__", _json_script_literal(resolved_config.token_storage_key))
         .replace("__LOGOUT_FORM__", _render_logout_form(resolved_config.logout_url))
@@ -65,7 +65,7 @@ def _render_logout_form(logout_url: str | None) -> str:
     """.rstrip()
 
 
-def _json_script_literal(value: str) -> str:
+def _json_script_literal(value: object) -> str:
     return json.dumps(value).replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
 
 

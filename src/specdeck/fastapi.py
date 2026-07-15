@@ -6,13 +6,14 @@ from collections.abc import Sequence
 from typing import Any
 
 from specdeck.config import DEFAULT_INTRO, SpecDeckConfig
+from specdeck.openapi import analyze_openapi
 from specdeck.renderer import render_specdeck_html
 
 
 def mount_specdeck(
     app: Any,
     *,
-    path: str = "/docs",
+    path: str = "/specdeck",
     openapi_url: str | None = None,
     title: str | None = None,
     version: str | None = None,
@@ -24,16 +25,13 @@ def mount_specdeck(
     dependencies: Sequence[Any] | None = None,
     include_openapi_route: bool = False,
 ) -> None:
-    """Mount SpecDeck on a FastAPI app.
-
-    ``dependencies`` are passed to both the dashboard route and the optional
-    OpenAPI route, which lets callers protect documentation with their existing
-    auth dependency.
-    """
+    """Mount SpecDeck on a FastAPI app without changing existing docs routes."""
 
     if not path.startswith("/"):
         raise ValueError("path must start with '/'")
 
+    normalized_path = path.rstrip("/") or "/"
+    analysis_path = f"{normalized_path}/_analysis"
     resolved_openapi_url = openapi_url or getattr(app, "openapi_url", None) or "/openapi.json"
     if not resolved_openapi_url.startswith(("http://", "https://", "/")):
         raise ValueError("openapi_url must be absolute or start with '/'")
@@ -47,14 +45,19 @@ def mount_specdeck(
         logo_text=logo_text,
         intro=intro or DEFAULT_INTRO,
         json_url=json_url,
+        analysis_url=analysis_path,
         logout_url=logout_url,
     )
 
     from starlette.responses import HTMLResponse
 
-    @app.get(path, include_in_schema=False, dependencies=route_dependencies)
+    @app.get(normalized_path, include_in_schema=False, dependencies=route_dependencies)
     async def specdeck_dashboard() -> HTMLResponse:
         return HTMLResponse(render_specdeck_html(config))
+
+    @app.get(analysis_path, include_in_schema=False, dependencies=route_dependencies)
+    async def specdeck_analysis() -> dict[str, Any]:
+        return analyze_openapi(app.openapi())
 
     if include_openapi_route:
         if not resolved_openapi_url.startswith("/"):

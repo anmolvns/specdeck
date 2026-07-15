@@ -7,21 +7,28 @@ from examples.fastapi_app import app as demo_app
 from specdeck.fastapi import mount_specdeck
 
 
-def test_mount_specdeck_serves_dashboard() -> None:
-    app = FastAPI(
-        title="Example API",
-        version="1.2.3",
-        docs_url=None,
-        redoc_url=None,
-    )
-    mount_specdeck(app, path="/docs", environment="test")
+def test_mount_specdeck_defaults_to_specdeck_and_preserves_fastapi_docs() -> None:
+    app = FastAPI(title="Example API", version="1.2.3")
 
-    response = TestClient(app).get("/docs")
+    @app.get("/items", tags=["items"])
+    async def list_items() -> list[str]:
+        return ["one"]
 
-    assert response.status_code == 200
-    assert "Example API" in response.text
-    assert "SwaggerUIBundle" in response.text
-    assert "specdeck-bearer-token" in response.text
+    mount_specdeck(app, environment="test")
+    client = TestClient(app)
+
+    docs_response = client.get("/docs")
+    specdeck_response = client.get("/specdeck")
+    analysis_response = client.get("/specdeck/_analysis")
+
+    assert docs_response.status_code == 200
+    assert "Swagger UI" in docs_response.text
+    assert specdeck_response.status_code == 200
+    assert "Example API" in specdeck_response.text
+    assert "SwaggerUIBundle" not in specdeck_response.text
+    assert analysis_response.status_code == 200
+    assert analysis_response.json()["counts"]["endpoints"] == 1
+    assert analysis_response.json()["operations"][0]["id"] == "GET /items"
 
 
 def test_mount_specdeck_can_publish_openapi_route() -> None:
@@ -40,7 +47,7 @@ def test_mount_specdeck_can_publish_openapi_route() -> None:
     assert response.json()["info"]["title"] == "Private OpenAPI API"
 
 
-def test_mount_specdeck_applies_dependencies_to_docs_and_openapi() -> None:
+def test_mount_specdeck_applies_dependencies_to_dashboard_analysis_and_openapi() -> None:
     def require_docs_header() -> None:
         raise HTTPException(status_code=401, detail="docs locked")
 
@@ -52,10 +59,12 @@ def test_mount_specdeck_applies_dependencies_to_docs_and_openapi() -> None:
     )
     client = TestClient(app)
 
-    docs_response = client.get("/docs")
+    dashboard_response = client.get("/specdeck")
+    analysis_response = client.get("/specdeck/_analysis")
     openapi_response = client.get("/openapi.json")
 
-    assert docs_response.status_code == 401
+    assert dashboard_response.status_code == 401
+    assert analysis_response.status_code == 401
     assert openapi_response.status_code == 401
 
 

@@ -21,7 +21,8 @@ class SpecDeckConfig:
     logo_text: str = "SpecDeck"
     intro: str = DEFAULT_INTRO
     json_url: str | None = None
+    analysis_url: str | None = "/specdeck/_analysis"
+    request_proxy_url: str | None = None
     logout_url: str | None = None
     theme_storage_key: str = "specdeck-theme"
-    token_storage_key: str = "specdeck-bearer-token"
-    swagger_ui_version: str = "5"
+    token_storage_key: str = "specdeck-auth"

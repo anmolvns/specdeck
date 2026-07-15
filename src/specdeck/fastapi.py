@@ -31,7 +31,7 @@ def mount_specdeck(
         raise ValueError("path must start with '/'")
 
     normalized_path = path.rstrip("/") or "/"
-    analysis_path = f"{normalized_path}/_analysis"
+    analysis_path = "/_analysis" if normalized_path == "/" else f"{normalized_path}/_analysis"
     resolved_openapi_url = openapi_url or getattr(app, "openapi_url", None) or "/openapi.json"
     if not resolved_openapi_url.startswith(("http://", "https://", "/")):
         raise ValueError("openapi_url must be absolute or start with '/'")

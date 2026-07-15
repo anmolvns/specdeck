@@ -156,12 +156,16 @@ def _path_group(path: str) -> str:
 
 
 def _success_statuses(operation: Mapping[str, Any]) -> list[str]:
-    responses = operation.get("responses") if isinstance(operation.get("responses"), Mapping) else {}
+    responses = (
+        operation.get("responses") if isinstance(operation.get("responses"), Mapping) else {}
+    )
     return sorted(status for status in responses if str(status).startswith(SUCCESS_STATUS_PREFIXES))
 
 
 def _has_success_response_schema(operation: Mapping[str, Any]) -> bool:
-    responses = operation.get("responses") if isinstance(operation.get("responses"), Mapping) else {}
+    responses = (
+        operation.get("responses") if isinstance(operation.get("responses"), Mapping) else {}
+    )
     for status, response in responses.items():
         if not str(status).startswith(SUCCESS_STATUS_PREFIXES):
             continue
@@ -214,7 +218,11 @@ def _operation_issues(
     if not has_success_response:
         add("missing-success-response", "error", f"{method} {path} has no 2xx response.")
     if not has_success_response_schema:
-        add("missing-success-response-schema", "warning", f"{method} {path} has no 2xx response schema.")
+        add(
+            "missing-success-response-schema",
+            "warning",
+            f"{method} {path} has no 2xx response schema.",
+        )
     if not has_tags:
         add("missing-tags", "info", f"{method} {path} has no tags.")
     if not operation["authRequired"]:
@@ -222,7 +230,11 @@ def _operation_issues(
     if operation["deprecated"]:
         add("deprecated-operation", "info", f"{method} {path} is deprecated.")
     if any(character.isupper() or character == "_" for character in path):
-        add("inconsistent-path-naming", "info", f"{method} {path} uses uppercase characters or underscores.")
+        add(
+            "inconsistent-path-naming",
+            "info",
+            f"{method} {path} uses uppercase characters or underscores.",
+        )
 
     return issues
 

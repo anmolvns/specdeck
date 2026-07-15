@@ -12,10 +12,8 @@ security = HTTPBearer()
 
 app = FastAPI(
     title="SpecDeck Demo API",
-    description="Tiny app showing SpecDeck mounted as the docs dashboard.",
+    description="Tiny app showing SpecDeck mounted beside the default Swagger docs.",
     version="0.1.0",
-    docs_url=None,
-    redoc_url=None,
 )
 
 

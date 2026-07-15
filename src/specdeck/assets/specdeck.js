@@ -4,7 +4,7 @@
   const jsonUrl = config.jsonUrl || openapiUrl;
   const analysisUrl = config.analysisUrl;
   const themeStorageKey = config.themeStorageKey || "specdeck-theme";
-  const tokenStorageKey = config.tokenStorageKey || "specdeck-bearer-token";
+  const tokenStorageKey = config.tokenStorageKey || "specdeck-auth";
   const operationMethods = new Set(["get", "post", "put", "patch", "delete", "options", "head", "trace"]);
   let bearerToken = localStorage.getItem(tokenStorageKey) || "";
   let currentSpec = null;

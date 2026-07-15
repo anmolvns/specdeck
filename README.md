@@ -1,19 +1,19 @@
 # SpecDeck
 
-SpecDeck is a developer-friendly OpenAPI dashboard powered by Swagger UI. It
-wraps the familiar "try it out" explorer with a faster navigation shell, live
-API stats, dark mode, tag shortcuts, schema jumping, and bearer-token
-persistence.
+SpecDeck is a standalone OpenAPI dashboard for developers managing large API
+surfaces. It mounts beside your existing docs, reads the same OpenAPI document,
+and adds endpoint inventory, quality checks, schema browsing, auth insight, and
+a native request runner.
 
-It started as a custom Swagger documentation dashboard in a FastAPI service and
-has been extracted into a small, open-source-ready package.
+It started as a custom API documentation dashboard in a FastAPI service and has
+been extracted into a small, open-source-ready package.
 
 ## Why SpecDeck?
 
-- Keep Swagger UI's battle-tested operation explorer.
+- Keep your existing `/docs`, `/redoc`, and `/openapi.json` routes unchanged.
 - Add a searchable dashboard that is easier to scan on large APIs.
-- Group tags by path area so developers can jump across product surfaces.
-- Persist bearer tokens locally and apply them to Swagger requests.
+- Inspect endpoint inventory, tags, schemas, security schemes, and quality issues.
+- Test operations from a native OpenAPI request runner.
 - Mount it in FastAPI with one helper, or render the HTML from any Python app.
 
 ## FastAPI Quickstart
@@ -28,10 +28,20 @@ python -m pip install "specdeck[fastapi]"
 from fastapi import FastAPI
 from specdeck.fastapi import mount_specdeck
 
-app = FastAPI(docs_url=None, redoc_url=None, title="Example API", version="1.0.0")
+app = FastAPI(title="Example API", version="1.0.0")
 
-mount_specdeck(app, path="/docs", environment="local")
+mount_specdeck(app)
 ```
+
+Then open:
+
+```text
+http://127.0.0.1:8000/docs       existing Swagger UI
+http://127.0.0.1:8000/specdeck   SpecDeck dashboard
+```
+
+SpecDeck reads the existing OpenAPI document and does not replace Swagger UI,
+ReDoc, or `/openapi.json`.
 
 If your app disables FastAPI's default OpenAPI route, let SpecDeck publish it:
 
@@ -54,6 +64,13 @@ mount_specdeck(
 )
 ```
 
+## Connect Mode
+
+Connect Mode is the default v1 integration. SpecDeck mounts a standalone
+`/specdeck` dashboard beside an existing API and reads the app's OpenAPI
+document. The dashboard is not a Swagger UI wrapper and does not load Swagger UI
+assets.
+
 ## Render HTML Directly
 
 ```python
@@ -71,12 +88,13 @@ html = render_specdeck_html(
 
 ## Features
 
-- Responsive OpenAPI dashboard shell.
+- Standalone OpenAPI dashboard shell.
 - Light and dark themes with local preference storage.
-- Endpoint, tag, schema, and security-scheme summary metrics.
-- Sidebar groups built from the OpenAPI `paths` and operation tags.
-- Case-insensitive operation filtering.
-- Bearer-token modal that also hooks Swagger UI's authorize button.
+- Endpoint, tag, schema, auth, deprecation, and quality metrics.
+- Sidebar groups built from OpenAPI operations.
+- Endpoint inventory with operation details.
+- Schema browser and quality issue list.
+- Native request runner with bearer/API-token support.
 - Optional logout action for apps that provide a docs session.
 
 ## Configuration
@@ -84,7 +102,7 @@ html = render_specdeck_html(
 ```python
 mount_specdeck(
     app,
-    path="/docs",
+    path="/specdeck",
     openapi_url="/openapi.json",
     title="Billing API",
     version="1.2.0",
@@ -127,7 +145,12 @@ Run the demo FastAPI app:
 uv run uvicorn examples.fastapi_app:app --reload
 ```
 
-Then open http://127.0.0.1:8000/docs.
+Then open:
+
+```text
+http://127.0.0.1:8000/docs
+http://127.0.0.1:8000/specdeck
+```
 
 Build a local distribution:
 

@@ -79,6 +79,35 @@ def test_mount_specdeck_validates_paths() -> None:
         raise AssertionError("Expected invalid path to raise ValueError")
 
 
+def test_mount_specdeck_handles_root_path_analysis_url() -> None:
+    app = FastAPI(docs_url=None, redoc_url=None)
+    mount_specdeck(app, path="/")
+    client = TestClient(app)
+
+    dashboard_response = client.get("/")
+    analysis_response = client.get("/_analysis")
+
+    assert dashboard_response.status_code == 200
+    assert 'analysisUrl: "/_analysis"' in dashboard_response.text
+    assert analysis_response.status_code == 200
+
+
+def test_demo_app_keeps_swagger_docs_and_adds_specdeck() -> None:
+    client = TestClient(demo_app)
+
+    docs_response = client.get("/docs")
+    specdeck_response = client.get("/specdeck")
+    analysis_response = client.get("/specdeck/_analysis")
+
+    assert docs_response.status_code == 200
+    assert "Swagger UI" in docs_response.text
+    assert specdeck_response.status_code == 200
+    assert "SpecDeck Demo API" in specdeck_response.text
+    assert "SwaggerUIBundle" not in specdeck_response.text
+    assert analysis_response.status_code == 200
+    assert analysis_response.json()["counts"]["endpoints"] >= 7
+
+
 def test_demo_app_exposes_crud_and_secured_operations() -> None:
     spec = TestClient(demo_app).get("/openapi.json").json()
 

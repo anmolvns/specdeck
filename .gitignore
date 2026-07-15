@@ -8,4 +8,5 @@ __pycache__/
 *.py[cod]
 .venv/
 .worktrees/
+.superpowers/sdd/
 

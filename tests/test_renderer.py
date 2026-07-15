@@ -1,8 +1,90 @@
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
+import textwrap
+from importlib.resources import files
+
 import pytest
 
 from specdeck import SpecDeckConfig, render_specdeck_html
+
+
+def test_standalone_js_exposes_openapi_helpers() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required to execute SpecDeck's browser helpers")
+
+    asset_path = str(files("specdeck.assets").joinpath("specdeck.js"))
+    script = textwrap.dedent(
+        f"""
+        global.window = {{ SpecDeck: {{}}, addEventListener: () => {{}} }};
+        class HTMLElement {{}}
+        class HTMLInputElement extends HTMLElement {{}}
+        class HTMLButtonElement extends HTMLElement {{}}
+        class HTMLTextAreaElement extends HTMLElement {{}}
+        global.HTMLElement = HTMLElement;
+        global.HTMLInputElement = HTMLInputElement;
+        global.HTMLButtonElement = HTMLButtonElement;
+        global.HTMLTextAreaElement = HTMLTextAreaElement;
+        global.document = {{
+          documentElement: {{ dataset: {{ theme: "light" }} }},
+          querySelectorAll: () => [],
+          querySelector: () => null,
+          getElementById: () => null,
+          addEventListener: () => {{}}
+        }};
+        global.localStorage = {{
+          getItem: () => "",
+          setItem: () => {{}},
+          removeItem: () => {{}}
+        }};
+        global.fetch = () => Promise.resolve({{ ok: false }});
+
+        require({json.dumps(asset_path)});
+
+        const spec = {{
+          servers: [{{ url: "https://api.example.test" }}],
+          paths: {{
+            "/orders/{{order_id}}": {{
+              get: {{
+                summary: "Get order",
+                tags: ["orders"],
+                parameters: [
+                  {{ name: "order_id", in: "path", required: true, schema: {{ type: "integer" }} }},
+                  {{ name: "expand", in: "query", schema: {{ type: "string" }} }}
+                ],
+                responses: {{ "200": {{ description: "OK" }} }}
+              }}
+            }}
+          }}
+        }};
+
+        const operations = window.SpecDeckUI.extractOperations(spec);
+        const url = window.SpecDeckUI.buildRequestUrl(
+          "https://api.example.test",
+          "/orders/{{order_id}}",
+          {{ order_id: "42" }},
+          {{ expand: "items" }}
+        );
+        console.log(JSON.stringify({{
+          count: operations.length,
+          id: operations[0].id,
+          servers: window.SpecDeckUI.resolveServers(spec),
+          url
+        }}));
+        """
+    )
+    result = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
+
+    output = json.loads(result.stdout)
+
+    assert output == {
+        "count": 1,
+        "id": "GET /orders/{order_id}",
+        "servers": ["https://api.example.test"],
+        "url": "https://api.example.test/orders/42?expand=items",
+    }
 
 
 def test_render_specdeck_html_escapes_metadata() -> None:

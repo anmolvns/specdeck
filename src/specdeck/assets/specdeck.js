@@ -2,478 +2,355 @@
   const config = window.SpecDeck || {};
   const openapiUrl = config.openapiUrl || "/openapi.json";
   const jsonUrl = config.jsonUrl || openapiUrl;
+  const analysisUrl = config.analysisUrl;
   const themeStorageKey = config.themeStorageKey || "specdeck-theme";
   const tokenStorageKey = config.tokenStorageKey || "specdeck-bearer-token";
-  let bearerToken = localStorage.getItem(tokenStorageKey) || "";
-  let bearerSchemeNames = [];
-
-  document.querySelectorAll("[data-json-link]").forEach((link) => {
-    link.setAttribute("href", jsonUrl);
-  });
-  document.querySelectorAll("[data-openapi-label]").forEach((element) => {
-    element.textContent = openapiUrl;
-  });
-
-  const swaggerUi = SwaggerUIBundle({
-    url: openapiUrl,
-    dom_id: "#swagger-ui",
-    deepLinking: true,
-    displayOperationId: false,
-    defaultModelsExpandDepth: 1,
-    filter: true,
-    persistAuthorization: true,
-    showExtensions: true,
-    showCommonExtensions: true,
-    layout: "BaseLayout",
-    presets: [
-      SwaggerUIBundle.presets.apis,
-      SwaggerUIBundle.SwaggerUIStandalonePreset
-    ],
-    requestInterceptor: (request) => {
-      request.credentials = "same-origin";
-      if (bearerToken) {
-        request.headers = request.headers || {};
-        request.headers.Authorization = `Bearer ${bearerToken}`;
-      }
-      return request;
-    }
-  });
-  window.swaggerUi = swaggerUi;
-
   const operationMethods = new Set(["get", "post", "put", "patch", "delete", "options", "head", "trace"]);
-  const setText = (id, value) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.textContent = value;
-    }
-  };
+  let bearerToken = localStorage.getItem(tokenStorageKey) || "";
+  let currentSpec = null;
+  let currentAnalysis = null;
 
-  const titleCase = (value) => {
-    const normalized = String(value || "API").replace(/[-_]+/g, " ").trim();
-    return normalized.replace(/\b\w/g, (letter) => letter.toUpperCase()) || "API";
-  };
-
-  const friendlyTagName = (tag) => titleCase(String(tag || "untagged").replace(/[.:/]+/g, " "));
-
-  const inferSection = (path) => {
-    const parts = String(path || "")
-      .split("/")
-      .filter((part) => part && !part.startsWith("{"));
-    if (parts[0] === "api" && /^v\d+$/i.test(parts[1] || "")) {
-      return titleCase(parts[2] || parts[1] || "API");
-    }
-    return titleCase(parts[0] || "API");
-  };
-
-  const sectionIcon = (section) => {
-    const normalized = String(section).toLowerCase();
-    if (normalized.includes("auth") || normalized.includes("user")) {
-      return "lock";
-    }
-    if (normalized.includes("admin")) {
-      return "admin_panel_settings";
-    }
-    if (normalized.includes("payment") || normalized.includes("billing")) {
-      return "payments";
-    }
-    if (normalized.includes("event") || normalized.includes("calendar")) {
-      return "event";
-    }
-    return "folder";
-  };
-
-  const normalizeSearchText = (value) => String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
-
-  const setSwaggerFilter = (value) => {
-    const filterValue = value || "";
-    try {
-      window.swaggerUi?.getSystem?.().layoutActions?.updateFilter?.(filterValue);
-    } catch {
-      // Swagger's native input fallback below handles versions without layoutActions.
-    }
-    const nativeSearch = document.querySelector(".swagger-ui .filter-container input");
-    if (nativeSearch instanceof HTMLInputElement) {
-      nativeSearch.value = filterValue;
-      nativeSearch.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-  };
-
-  const getOperationSearchText = (operation) => normalizeSearchText([
-    operation.querySelector(".opblock-summary-method")?.textContent,
-    operation.querySelector(".opblock-summary-path")?.textContent,
-    operation.querySelector(".opblock-summary-description")?.textContent
-  ].join(" "));
-
-  const applyCaseInsensitiveFilter = (value, attempt = 0) => {
-    const query = normalizeSearchText(value);
-    const tagSections = [...document.querySelectorAll(".swagger-ui .opblock-tag-section")];
-    if (!tagSections.length && attempt < 20) {
-      window.setTimeout(() => applyCaseInsensitiveFilter(value, attempt + 1), 80);
-      return;
-    }
-
-    tagSections.forEach((section) => {
-      const tagName = normalizeSearchText(section.querySelector(".opblock-tag")?.textContent);
-      let visibleOperations = 0;
-      section.querySelectorAll(".opblock").forEach((operation) => {
-        const matches = !query || tagName.includes(query) || getOperationSearchText(operation).includes(query);
-        operation.hidden = !matches;
-        if (matches) {
-          visibleOperations += 1;
-        }
-      });
-      section.hidden = Boolean(query && visibleOperations === 0 && !tagName.includes(query));
-    });
-  };
-
-  const scheduleCaseInsensitiveFilter = (value) => {
-    applyCaseInsensitiveFilter(value);
-    window.setTimeout(() => applyCaseInsensitiveFilter(value), 80);
-    window.setTimeout(() => applyCaseInsensitiveFilter(value), 220);
-  };
-
-  const normalizeTagText = (value) => String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
-
-  const findSwaggerTagElement = (tag) => {
-    const expected = normalizeTagText(tag);
-    return [...document.querySelectorAll(".swagger-ui .opblock-tag")].find((element) => {
-      const actual = normalizeTagText(element.textContent);
-      return actual === expected || actual.startsWith(`${expected} `);
-    });
-  };
-
-  const activateSidebarTag = (tag) => {
-    document.querySelectorAll(".tag-link").forEach((link) => {
-      link.classList.toggle("active", link.dataset.tagName === tag);
-    });
-  };
-
-  const revealTagSection = (tag, attempt = 0) => {
-    const tagElement = findSwaggerTagElement(tag);
-    if (tagElement instanceof HTMLElement) {
-      const section = tagElement.closest(".opblock-tag-section");
-      (section || tagElement).scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    if (attempt < 20) {
-      window.setTimeout(() => revealTagSection(tag, attempt + 1), 80);
-    }
-  };
-
-  const openTagSection = (tag) => {
-    setSwaggerFilter("");
-    activateSidebarTag(tag);
-    window.location.hash = `/${encodeURIComponent(tag)}`;
-    revealTagSection(tag);
-  };
-
-  const syncTagFromHash = () => {
-    const hash = window.location.hash.replace(/^#\/?/, "");
-    if (!hash || hash === "overview" || hash === "api-explorer") {
-      return;
-    }
-    const tag = decodeURIComponent(hash.split("/")[0]);
-    activateSidebarTag(tag);
-    revealTagSection(tag);
-  };
-
-  window.addEventListener("hashchange", syncTagFromHash);
-
-  const makeIcon = (name, className = "") => {
-    const icon = document.createElement("span");
-    icon.className = `material-symbols-outlined ${className}`.trim();
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = name;
-    return icon;
-  };
-
-  const renderSectionTree = (spec) => {
-    const tree = document.getElementById("api-section-tree");
-    if (!tree) {
-      return;
-    }
-
-    const sections = new Map();
+  const extractOperations = (spec) => {
+    const operations = [];
     Object.entries(spec.paths || {}).forEach(([path, methods]) => {
-      const sectionName = inferSection(path);
-      const section = sections.get(sectionName) || new Map();
       Object.entries(methods || {}).forEach(([method, operation]) => {
-        if (!operationMethods.has(method.toLowerCase()) || !operation) {
-          return;
-        }
-        const tags = Array.isArray(operation.tags) && operation.tags.length ? operation.tags : [sectionName];
-        tags.forEach((tag) => section.set(tag, (section.get(tag) || 0) + 1));
+        const methodKey = method.toLowerCase();
+        if (!operationMethods.has(methodKey) || !operation) return;
+        operations.push({
+          id: `${methodKey.toUpperCase()} ${path}`,
+          method: methodKey.toUpperCase(),
+          path,
+          summary: operation.summary || operation.operationId || "",
+          description: operation.description || "",
+          tags: Array.isArray(operation.tags) ? operation.tags : [],
+          deprecated: Boolean(operation.deprecated),
+          parameters: Array.isArray(operation.parameters) ? operation.parameters : [],
+          requestBody: operation.requestBody || null,
+          responses: operation.responses || {},
+          security: operation.security
+        });
       });
-      sections.set(sectionName, section);
     });
+    return operations;
+  };
 
-    const orderedSections = [...sections.entries()]
-      .filter(([, tags]) => tags.size > 0)
-      .sort(([left], [right]) => left.localeCompare(right));
+  const resolveServers = (spec) => {
+    const servers = Array.isArray(spec.servers) ? spec.servers : [];
+    const urls = servers.map((server) => server && server.url).filter(Boolean);
+    return urls.length ? urls : [window.location.origin];
+  };
 
-    if (!orderedSections.length) {
-      tree.innerHTML = '<p class="nav-loading">No API sections found.</p>';
+  const buildRequestUrl = (baseUrl, path, pathValues = {}, queryValues = {}) => {
+    const normalizedBase = String(baseUrl || "").replace(/\/$/, "");
+    let resolvedPath = String(path || "");
+    Object.entries(pathValues).forEach(([name, value]) => {
+      resolvedPath = resolvedPath.replace(`{${name}}`, encodeURIComponent(value));
+    });
+    const url = new URL(`${normalizedBase}${resolvedPath.startsWith("/") ? "" : "/"}${resolvedPath}`);
+    Object.entries(queryValues).forEach(([name, value]) => {
+      if (value !== undefined && value !== null && String(value) !== "") url.searchParams.set(name, value);
+    });
+    return url.toString();
+  };
+
+  window.SpecDeckUI = { extractOperations, resolveServers, buildRequestUrl };
+
+  const getElement = (id) => document.getElementById(id);
+  const setText = (id, value) => {
+    const element = getElement(id);
+    if (element) element.textContent = value;
+  };
+  const create = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  };
+  const clear = (element) => {
+    if (element) element.replaceChildren();
+  };
+  const titleCase = (value) => String(value || "API")
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const methodClass = (method) => `method-${String(method).toLowerCase()}`;
+  const operationLabel = (operation) => operation.summary || operation.path;
+  const analysisOperation = (operation) => (currentAnalysis?.operations || []).find((item) => item.id === operation.id);
+
+  const renderStats = (spec, analysis, operations) => {
+    const schemes = spec.components?.securitySchemes || {};
+    const tagNames = new Set(operations.flatMap((operation) => operation.tags));
+    setText("stat-endpoints", String(analysis?.counts?.endpoints ?? operations.length));
+    setText("stat-tags", String(analysis?.counts?.tags ?? tagNames.size));
+    setText("stat-schemas", String(analysis?.counts?.schemas ?? Object.keys(spec.components?.schemas || {}).length));
+    setText("stat-auth", Object.keys(schemes).length ? `${Object.keys(schemes).length} configured` : "None");
+    setText("header-version", spec.info?.version ? `v${spec.info.version}` : "Versioned");
+  };
+
+  const renderSectionTreeFromAnalysis = (analysis, operations) => {
+    const tree = getElement("api-section-tree");
+    if (!tree) return;
+    clear(tree);
+    const groups = analysis?.groups?.length
+      ? analysis.groups.map((group) => ({ name: group.name, count: group.count }))
+      : [...new Set(operations.flatMap((operation) => operation.tags.length ? operation.tags : ["API"]))]
+        .map((name) => ({ name, count: operations.filter((operation) => operation.tags.includes(name)).length }));
+    if (!groups.length) {
+      tree.append(create("p", "nav-loading", "No API sections found."));
       return;
     }
-
-    tree.textContent = "";
-    orderedSections.forEach(([section, tags], index) => {
-      const item = document.createElement("div");
-      item.className = "section-item";
-      item.dataset.open = index < 2 ? "true" : "false";
-
-      const toggle = document.createElement("button");
-      toggle.className = "section-toggle";
-      toggle.type = "button";
-
-      const main = document.createElement("span");
-      main.className = "nav-link-main";
-      main.append(makeIcon(sectionIcon(section)), document.createTextNode(section));
-
-      const meta = document.createElement("span");
-      meta.className = "section-meta";
-      const count = document.createElement("span");
-      count.className = "section-count";
-      count.textContent = String(tags.size);
-      meta.append(count, makeIcon("expand_more", "section-chevron"));
-      toggle.append(main, meta);
-
-      const panel = document.createElement("div");
-      panel.className = "section-panel";
-      [...tags.entries()]
-        .sort(([left], [right]) => friendlyTagName(left).localeCompare(friendlyTagName(right)))
-        .forEach(([tag, countValue]) => {
-          const tagButton = document.createElement("button");
-          tagButton.className = "tag-link";
-          tagButton.type = "button";
-          tagButton.dataset.tagName = tag;
-
-          const label = document.createElement("span");
-          label.textContent = friendlyTagName(tag);
-          const tagCount = document.createElement("span");
-          tagCount.className = "tag-count";
-          tagCount.textContent = String(countValue);
-          tagButton.append(label, tagCount);
-          tagButton.addEventListener("click", () => openTagSection(tag));
-          panel.appendChild(tagButton);
-        });
-
-      toggle.addEventListener("click", () => {
-        item.dataset.open = item.dataset.open === "true" ? "false" : "true";
-      });
-
-      item.append(toggle, panel);
-      tree.appendChild(item);
+    groups.forEach((group) => {
+      const link = create("button", "tag-link");
+      link.type = "button";
+      link.append(create("span", "", titleCase(group.name)), create("span", "tag-count", String(group.count)));
+      link.addEventListener("click", () => filterEndpoints(group.name));
+      tree.append(link);
     });
   };
 
-  document.querySelector("[data-schema-link]")?.addEventListener("click", (event) => {
-    event.preventDefault();
-    setSwaggerFilter("");
-    const modelsSection = document.querySelector(".swagger-ui section.models");
-    if (modelsSection instanceof HTMLElement) {
-      modelsSection.id = "schemas";
-      modelsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  const renderEndpointList = (operations, analysis, query = "") => {
+    const list = getElement("endpoint-list");
+    if (!list) return;
+    clear(list);
+    const normalizedQuery = query.trim().toLowerCase();
+    const matching = operations.filter((operation) => [operation.method, operation.path, operation.summary, ...operation.tags]
+      .join(" ").toLowerCase().includes(normalizedQuery));
+    if (!matching.length) {
+      list.append(create("p", "nav-loading", "No endpoints match this search."));
       return;
     }
-    document.getElementById("api-explorer")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+    matching.forEach((operation) => {
+      const button = create("button", `endpoint-item ${methodClass(operation.method)}`);
+      button.type = "button";
+      const details = create("span", "endpoint-copy");
+      details.append(create("strong", "", operationLabel(operation)), create("small", "", operation.path));
+      button.append(create("span", "method-badge", operation.method), details);
+      if (analysisOperation(operation)?.authRequired) button.append(create("span", "material-symbols-outlined", "lock"));
+      button.addEventListener("click", () => selectOperation(operation));
+      list.append(button);
+    });
+  };
+
+  const renderQualityList = (analysis) => {
+    const list = getElement("quality-list");
+    if (!list) return;
+    clear(list);
+    const issues = analysis?.issues || [];
+    if (!issues.length) {
+      list.append(create("p", "nav-loading", "No OpenAPI quality issues found."));
+      return;
+    }
+    issues.forEach((issue) => {
+      const item = create("div", `quality-item severity-${issue.severity || "info"}`);
+      item.append(create("strong", "", String(issue.severity || "info").toUpperCase()), create("span", "", issue.message));
+      list.append(item);
+    });
+  };
+
+  const renderSchemaList = (spec) => {
+    const list = getElement("schema-list");
+    if (!list) return;
+    clear(list);
+    const schemas = spec.components?.schemas || {};
+    const names = Object.keys(schemas).sort();
+    if (!names.length) {
+      list.append(create("p", "nav-loading", "No component schemas found."));
+      return;
+    }
+    names.forEach((name) => {
+      const schema = schemas[name] || {};
+      const item = create("div", "schema-item");
+      item.append(create("strong", "", name), create("span", "", schema.type || "object"));
+      list.append(item);
+    });
+  };
+
+  const renderOperationDetail = (operation) => {
+    const container = getElement("operation-detail");
+    if (!container) return;
+    clear(container);
+    if (!operation) {
+      container.append(create("p", "nav-loading", "Select an endpoint to inspect it."));
+      return;
+    }
+    const heading = create("div", "operation-heading");
+    heading.append(create("span", `method-badge ${methodClass(operation.method)}`, operation.method), create("h2", "", operationLabel(operation)));
+    container.append(heading, create("code", "operation-path", operation.path));
+    if (operation.description) container.append(create("p", "operation-description", operation.description));
+    if (operation.tags.length) container.append(create("p", "operation-tags", operation.tags.join(", ")));
+    const responseList = create("div", "response-summary");
+    responseList.append(create("strong", "", "Responses"));
+    const statuses = Object.keys(operation.responses);
+    responseList.append(create("span", "", statuses.length ? statuses.join(", ") : "None declared"));
+    container.append(responseList);
+  };
+
+  const addParameterInput = (form, parameter) => {
+    const label = create("label", "request-field");
+    label.append(create("span", "", `${parameter.name}${parameter.required ? " *" : ""}`));
+    const input = create("input");
+    input.name = parameter.name;
+    input.placeholder = parameter.schema?.type || "value";
+    input.required = Boolean(parameter.required);
+    label.append(input);
+    form.append(label);
+    return input;
+  };
+
+  const renderRequestRunner = (operation) => {
+    const container = getElement("request-runner");
+    if (!container) return;
+    clear(container);
+    if (!operation || !currentSpec) {
+      container.append(create("p", "nav-loading", "Select an endpoint to send a request."));
+      return;
+    }
+    container.append(create("h2", "", "Request runner"));
+    const form = create("form", "request-form");
+    const serverLabel = create("label", "request-field");
+    serverLabel.append(create("span", "", "Server"));
+    const server = create("select");
+    resolveServers(currentSpec).forEach((url) => {
+      const option = create("option", "", url);
+      option.value = url;
+      server.append(option);
+    });
+    serverLabel.append(server);
+    form.append(serverLabel);
+    const pathValues = {};
+    const queryValues = {};
+    const headerValues = {};
+    operation.parameters.forEach((parameter) => {
+      if (!parameter?.name || !["path", "query", "header"].includes(parameter.in)) return;
+      const input = addParameterInput(form, parameter);
+      const target = parameter.in === "path" ? pathValues : parameter.in === "query" ? queryValues : headerValues;
+      input.addEventListener("input", () => { target[parameter.name] = input.value; });
+    });
+    let bodyInput = null;
+    if (operation.requestBody) {
+      const bodyLabel = create("label", "request-field");
+      bodyLabel.append(create("span", "", "JSON body"));
+      bodyInput = create("textarea");
+      bodyInput.name = "body";
+      bodyInput.placeholder = "{}";
+      bodyLabel.append(bodyInput);
+      form.append(bodyLabel);
+    }
+    const send = create("button", "primary-button", "Send request");
+    send.type = "submit";
+    form.append(send);
+    const response = create("pre", "request-response", "Response will appear here.");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const headers = { ...headerValues };
+      const bodyText = bodyInput?.value.trim() || "";
+      if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+      if (bodyText && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+      const url = buildRequestUrl(server.value, operation.path, pathValues, queryValues);
+      send.disabled = true;
+      response.textContent = "Sending request...";
+      try {
+        const started = performance.now();
+        const fetchResponse = await fetch(url, {
+          method: operation.method,
+          headers,
+          body: bodyText && !["GET", "HEAD"].includes(operation.method) ? bodyText : undefined,
+          credentials: "same-origin"
+        });
+        const duration = Math.round(performance.now() - started);
+        const responseText = await fetchResponse.text();
+        const responseHeaders = [...fetchResponse.headers.entries()].map(([name, value]) => `${name}: ${value}`).join("\n");
+        response.textContent = `Status: ${fetchResponse.status} ${fetchResponse.statusText}\nDuration: ${duration} ms\n${responseHeaders}\n\n${responseText}`;
+      } catch {
+        response.textContent = "Request failed in the browser. Check CORS, network access, and authentication.";
+      } finally {
+        send.disabled = false;
+      }
+    });
+    container.append(form, response);
+  };
+
+  const selectOperation = (operation) => {
+    renderOperationDetail(operation);
+    renderRequestRunner(operation);
+    document.querySelectorAll(".endpoint-item").forEach((item) => item.classList.toggle("active", item.textContent.includes(operation?.path || "")));
+  };
+
+  const filterEndpoints = (tag) => {
+    const input = getElement("endpoint-search");
+    if (input) input.value = tag;
+    renderEndpointList(extractOperations(currentSpec || {}), currentAnalysis, tag);
+  };
+
+  const renderLoadError = () => {
+    ["stat-endpoints", "stat-tags", "stat-schemas"].forEach((id) => setText(id, "Unavailable"));
+    setText("stat-auth", "Unknown");
+    ["endpoint-list", "quality-list", "schema-list", "operation-detail", "request-runner"].forEach((id) => {
+      const element = getElement(id);
+      if (element) {
+        clear(element);
+        element.append(create("p", "nav-loading", "Unable to load the OpenAPI document."));
+      }
+    });
+  };
 
   const applyTheme = (theme) => {
     const nextTheme = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = nextTheme;
     localStorage.setItem(themeStorageKey, nextTheme);
-    const isDark = nextTheme === "dark";
-    document.querySelectorAll("[data-theme-icon]").forEach((icon) => {
-      icon.textContent = isDark ? "light_mode" : "dark_mode";
-    });
-    document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-      const label = isDark ? "Switch to light theme" : "Switch to dark theme";
-      button.setAttribute("aria-label", label);
-      button.setAttribute("title", label);
-    });
+    document.querySelectorAll("[data-theme-icon]").forEach((icon) => { icon.textContent = nextTheme === "dark" ? "light_mode" : "dark_mode"; });
   };
 
-  applyTheme(document.documentElement.dataset.theme);
-  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-      applyTheme(currentTheme === "dark" ? "light" : "dark");
-    });
-  });
-
-  const normalizeBearerToken = (value) => value.trim().replace(/^Bearer\s+/i, "").trim();
-
-  const preauthorizeSwagger = () => {
-    if (!bearerToken || !window.swaggerUi || typeof window.swaggerUi.preauthorizeApiKey !== "function") {
-      return;
-    }
-    bearerSchemeNames.forEach((schemeName) => {
-      try {
-        window.swaggerUi.preauthorizeApiKey(schemeName, bearerToken);
-      } catch {
-        // The request interceptor remains the source of truth for actual requests.
-      }
-    });
-  };
-
-  const authModal = document.getElementById("bearer-auth-modal");
-  const authInput = document.getElementById("bearer-token-input");
-  const authStatus = document.getElementById("bearer-auth-status");
-  const authSave = document.getElementById("bearer-token-save");
-  const authClear = document.getElementById("bearer-token-clear");
-  const syncAuthModalState = () => {
-    if (authStatus) {
-      authStatus.textContent = bearerToken ? "Bearer token is currently authorized for requests." : "";
-    }
-    if (authSave) {
-      authSave.textContent = bearerToken ? "Update authorization" : "Authorize";
-    }
-    if (authClear instanceof HTMLButtonElement) {
-      authClear.disabled = !bearerToken;
-    }
+  const syncAuthModal = () => {
+    const input = getElement("bearer-token-input");
+    const status = getElement("bearer-auth-status");
+    const clearButton = getElement("bearer-token-clear");
+    if (input) input.value = bearerToken;
+    if (status) status.textContent = bearerToken ? "Bearer token is currently authorized for requests." : "";
+    if (clearButton) clearButton.disabled = !bearerToken;
   };
   const openAuthModal = () => {
-    if (!authModal || !(authInput instanceof HTMLTextAreaElement)) {
-      return;
-    }
-    authInput.value = bearerToken;
-    syncAuthModalState();
-    authModal.setAttribute("aria-hidden", "false");
-    authInput.focus();
+    const modal = getElement("bearer-auth-modal");
+    if (modal) modal.setAttribute("aria-hidden", "false");
+    syncAuthModal();
   };
-  const closeAuthModal = () => {
-    if (authModal) {
-      authModal.setAttribute("aria-hidden", "true");
-    }
-  };
+  const closeAuthModal = () => getElement("bearer-auth-modal")?.setAttribute("aria-hidden", "true");
 
-  document.querySelectorAll("[data-auth-open]").forEach((button) => {
-    button.addEventListener("click", openAuthModal);
+  document.querySelectorAll("[data-json-link]").forEach((link) => link.setAttribute("href", jsonUrl));
+  document.querySelectorAll("[data-openapi-label]").forEach((element) => { element.textContent = openapiUrl; });
+  applyTheme(document.documentElement.dataset.theme);
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => button.addEventListener("click", () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")));
+  document.querySelectorAll("[data-auth-open]").forEach((button) => button.addEventListener("click", openAuthModal));
+  document.querySelectorAll("[data-auth-close]").forEach((button) => button.addEventListener("click", closeAuthModal));
+  getElement("bearer-token-save")?.addEventListener("click", () => {
+    bearerToken = String(getElement("bearer-token-input")?.value || "").trim().replace(/^Bearer\s+/i, "");
+    if (bearerToken) localStorage.setItem(tokenStorageKey, bearerToken);
+    syncAuthModal();
   });
-  document.querySelectorAll("[data-auth-close]").forEach((button) => {
-    button.addEventListener("click", closeAuthModal);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      closeAuthModal();
-    }
-  });
-  document.addEventListener("click", (event) => {
-    const authButton = event.target.closest(
-      ".swagger-ui .authorization__btn, .swagger-ui .authorize, .swagger-ui button.authorize"
-    );
-    if (!authButton) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    openAuthModal();
-  }, true);
-
-  document.getElementById("bearer-token-save")?.addEventListener("click", () => {
-    if (!(authInput instanceof HTMLTextAreaElement)) {
-      return;
-    }
-    const nextToken = normalizeBearerToken(authInput.value);
-    if (!nextToken) {
-      if (authStatus) {
-        authStatus.textContent = "Paste a bearer token before authorizing.";
-      }
-      return;
-    }
-    bearerToken = nextToken;
-    localStorage.setItem(tokenStorageKey, bearerToken);
-    preauthorizeSwagger();
-    syncAuthModalState();
-    if (authStatus) {
-      authStatus.textContent = "Bearer token authorized for API requests.";
-    }
-  });
-
-  document.getElementById("bearer-token-clear")?.addEventListener("click", () => {
+  getElement("bearer-token-clear")?.addEventListener("click", () => {
     bearerToken = "";
     localStorage.removeItem(tokenStorageKey);
-    try {
-      window.swaggerUi?.getSystem?.().authActions?.logout?.(bearerSchemeNames);
-    } catch {
-      // Request interception has already stopped sending the token.
-    }
-    if (authInput instanceof HTMLTextAreaElement) {
-      authInput.value = "";
-    }
-    syncAuthModalState();
-    if (authStatus) {
-      authStatus.textContent = "Bearer token logged out.";
-    }
+    syncAuthModal();
+  });
+  getElement("endpoint-search")?.addEventListener("input", (event) => renderEndpointList(extractOperations(currentSpec || {}), currentAnalysis, event.target.value));
+  document.querySelector("[data-schema-link]")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    getElement("schema-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  const summarizeSecurity = (schemes) => {
-    const names = Object.values(schemes || {}).map((scheme) => {
-      if (!scheme || !scheme.type) {
-        return "";
-      }
-      if (scheme.type === "http" && scheme.scheme) {
-        return scheme.scheme.toUpperCase();
-      }
-      if (scheme.type === "apiKey") {
-        return "API Key";
-      }
-      if (scheme.type === "oauth2") {
-        return "OAuth2";
-      }
-      return titleCase(scheme.type);
-    }).filter(Boolean);
-    return names.length ? [...new Set(names)].slice(0, 2).join(", ") : "None";
-  };
-
-  fetch(openapiUrl, { credentials: "same-origin" })
-    .then((response) => response.ok ? response.json() : null)
-    .then((spec) => {
-      if (!spec) {
-        return;
-      }
-      const schemes = (spec.components && spec.components.securitySchemes) || {};
-      bearerSchemeNames = Object.entries(schemes)
-        .filter(([, scheme]) => scheme && scheme.type === "http" && String(scheme.scheme).toLowerCase() === "bearer")
-        .map(([name]) => name);
-      preauthorizeSwagger();
-      renderSectionTree(spec);
-      syncTagFromHash();
-
-      const endpointCount = Object.values(spec.paths || {}).reduce((total, methods) => {
-        return total + Object.keys(methods || {}).filter((method) => operationMethods.has(method.toLowerCase())).length;
-      }, 0);
-      const tagNames = new Set();
-      Object.values(spec.paths || {}).forEach((methods) => {
-        Object.values(methods || {}).forEach((operation) => {
-          if (operation && Array.isArray(operation.tags)) {
-            operation.tags.forEach((tag) => tagNames.add(tag));
-          }
-        });
-      });
-      const schemaCount = Object.keys((spec.components && spec.components.schemas) || {}).length;
-      const version = spec.info && spec.info.version ? `v${spec.info.version}` : document.getElementById("header-version")?.textContent || "Versioned";
-
-      setText("stat-endpoints", String(endpointCount));
-      setText("stat-tags", String(tagNames.size));
-      setText("stat-schemas", String(schemaCount));
-      setText("stat-auth", summarizeSecurity(schemes));
-      setText("header-version", version);
+  Promise.all([
+    fetch(openapiUrl, { credentials: "same-origin" }).then((response) => response.json()),
+    analysisUrl ? fetch(analysisUrl, { credentials: "same-origin" }).then((response) => response.ok ? response.json() : null) : Promise.resolve(null)
+  ])
+    .then(([spec, analysis]) => {
+      currentSpec = spec;
+      currentAnalysis = analysis;
+      const operations = extractOperations(spec);
+      renderStats(spec, analysis, operations);
+      renderSectionTreeFromAnalysis(analysis, operations);
+      renderEndpointList(operations, analysis);
+      renderQualityList(analysis);
+      renderSchemaList(spec);
+      selectOperation(operations[0]);
     })
-    .catch(() => {
-      setText("stat-endpoints", "Unavailable");
-      setText("stat-tags", "Unavailable");
-      setText("stat-schemas", "Unavailable");
-      setText("stat-auth", "Unknown");
-    });
-
-  document.addEventListener("input", (event) => {
-    const nativeSearch = event.target;
-    if (!(nativeSearch instanceof HTMLInputElement) || !nativeSearch.closest(".swagger-ui .filter-container")) {
-      return;
-    }
-    event.stopImmediatePropagation();
-    scheduleCaseInsensitiveFilter(nativeSearch.value);
-  }, true);
+    .catch(renderLoadError);
 })();

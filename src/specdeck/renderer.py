@@ -21,6 +21,7 @@ def render_specdeck_html(config: SpecDeckConfig | None = None, **overrides: obje
     return (
         _asset_text("template.html")
         .replace("__DOCS_CSS__", _asset_text("specdeck.css"))
+        .replace("__APP_JS__", _asset_text("specdeck.js"))
         .replace("__PAGE_TITLE__", escape(f"{resolved_config.title} Docs"))
         .replace("__LOGO_TEXT__", escape(resolved_config.logo_text))
         .replace("__API_TITLE__", escape(resolved_config.title))

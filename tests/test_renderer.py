@@ -238,6 +238,18 @@ def test_render_specdeck_html_is_standalone_and_does_not_load_swagger_ui() -> No
     assert 'id="request-runner"' in html
 
 
+def test_render_specdeck_html_uses_standalone_dashboard_styles() -> None:
+    html = render_specdeck_html()
+
+    assert ".swagger-ui" not in html
+    assert ".endpoint-list" in html
+    assert ".operation-row" in html
+    assert ".quality-item" in html
+    assert ".schema-item" in html
+    assert ".request-runner" in html
+    assert ".runner-grid" in html
+
+
 def test_render_specdeck_html_includes_adapter_config() -> None:
     html = render_specdeck_html(
         openapi_url="/custom/openapi.json",

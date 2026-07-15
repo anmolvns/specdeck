@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from specdeck.openapi import analyze_openapi
+from specdeck.openapi import QUALITY_PENALTIES, analyze_openapi
 
 
 def test_analyze_openapi_counts_operations_security_and_schemas() -> None:
@@ -112,6 +112,7 @@ def test_analyze_openapi_reports_quality_issues() -> None:
         "deprecated-operation",
         "inconsistent-path-naming",
     }
+    assert 100 - sum(QUALITY_PENALTIES[issue["severity"]] for issue in analysis["issues"]) == 58
     assert analysis["qualityScore"] == 58
     assert analysis["groups"] == [
         {"name": "orders", "count": 1, "methods": {"POST": 1}},

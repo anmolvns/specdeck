@@ -8,6 +8,14 @@ from typing import Any
 
 OPERATION_METHODS = {"get", "post", "put", "patch", "delete", "options", "head", "trace"}
 SUCCESS_STATUS_PREFIXES = ("2",)
+QUALITY_ERROR_PENALTY = 9
+QUALITY_WARNING_PENALTY = 5
+QUALITY_INFO_PENALTY = 2
+QUALITY_PENALTIES = {
+    "error": QUALITY_ERROR_PENALTY,
+    "warning": QUALITY_WARNING_PENALTY,
+    "info": QUALITY_INFO_PENALTY,
+}
 
 
 def analyze_openapi(spec: Mapping[str, Any]) -> dict[str, Any]:
@@ -222,8 +230,7 @@ def _operation_issues(
 def _quality_score(operations: list[dict[str, Any]], issues: list[dict[str, Any]]) -> int:
     if not operations:
         return 0
-    penalties = {"error": 9, "warning": 5, "info": 2}
-    total_penalty = sum(penalties.get(issue["severity"], 3) for issue in issues)
+    total_penalty = sum(QUALITY_PENALTIES.get(issue["severity"], 3) for issue in issues)
     return max(0, 100 - total_penalty)
 
 

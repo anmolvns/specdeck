@@ -89,6 +89,6 @@ def test_demo_secured_api_requires_bearer_token() -> None:
     unauthorized = client.get("/secure/profile")
     authorized = client.get("/secure/profile", headers={"Authorization": "Bearer demo-token"})
 
-    assert unauthorized.status_code == 403
+    assert unauthorized.status_code == 401
     assert authorized.status_code == 200
     assert authorized.json()["token_preview"] == "demo..."

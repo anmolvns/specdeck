@@ -151,6 +151,55 @@ def test_standalone_js_groups_untagged_operations_as_api_with_analysis_groups() 
     assert json.loads(result.stdout) == [{"name": "API", "count": 1}]
 
 
+def test_standalone_js_builds_request_headers_case_insensitively() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required to execute SpecDeck's browser helpers")
+
+    asset_path = str(files("specdeck.assets").joinpath("specdeck.js"))
+    script = textwrap.dedent(
+        f"""
+        global.window = {{
+          SpecDeck: {{}},
+          location: {{ origin: "http://localhost" }},
+          addEventListener: () => {{}}
+        }};
+        class HTMLElement {{}}
+        class HTMLInputElement extends HTMLElement {{}}
+        class HTMLButtonElement extends HTMLElement {{}}
+        class HTMLTextAreaElement extends HTMLElement {{}}
+        global.HTMLElement = HTMLElement;
+        global.HTMLInputElement = HTMLInputElement;
+        global.HTMLButtonElement = HTMLButtonElement;
+        global.HTMLTextAreaElement = HTMLTextAreaElement;
+        global.document = {{
+          documentElement: {{ dataset: {{ theme: "light" }} }},
+          querySelectorAll: () => [],
+          querySelector: () => null,
+          getElementById: () => null,
+          addEventListener: () => {{}}
+        }};
+        global.localStorage = {{ getItem: () => "", setItem: () => {{}}, removeItem: () => {{}} }};
+        global.fetch = () => Promise.resolve({{ ok: false }});
+        require({json.dumps(asset_path)});
+
+        console.log(JSON.stringify({{
+          token: window.SpecDeckUI.buildRequestHeaders({{}}, "abc", false),
+          manualAuth: window.SpecDeckUI.buildRequestHeaders({{ authorization: "Basic xyz" }}, "abc", false),
+          manualContentType: window.SpecDeckUI.buildRequestHeaders({{ "content-type": "text/plain" }}, "", true),
+          defaultContentType: window.SpecDeckUI.buildRequestHeaders({{}}, "", true)
+        }}));
+        """
+    )
+    result = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
+
+    assert json.loads(result.stdout) == {
+        "token": {"Authorization": "Bearer abc"},
+        "manualAuth": {"authorization": "Basic xyz"},
+        "manualContentType": {"content-type": "text/plain"},
+        "defaultContentType": {"Content-Type": "application/json"},
+    }
+
+
 def test_render_specdeck_html_escapes_metadata() -> None:
     html = render_specdeck_html(
         SpecDeckConfig(

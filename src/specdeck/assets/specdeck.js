@@ -71,7 +71,16 @@
   const buildGroups = (operations) => [...new Set(operations.map((operation) => normalizeGroup(operation.group)))]
     .map((name) => ({ name, count: operations.filter((operation) => normalizeGroup(operation.group) === name).length }));
 
-  window.SpecDeckUI = { extractOperations, resolveServers, buildRequestUrl, buildGroups };
+  const buildRequestHeaders = (headerValues = {}, token = "", hasBody = false) => {
+    const headers = { ...headerValues };
+    const hasHeader = (name) => Object.keys(headers).some((headerName) => headerName.toLowerCase() === name);
+    const normalizedToken = String(token || "").trim().replace(/^Bearer\s+/i, "");
+    if (normalizedToken && !hasHeader("authorization")) headers.Authorization = `Bearer ${normalizedToken}`;
+    if (hasBody && !hasHeader("content-type")) headers["Content-Type"] = "application/json";
+    return headers;
+  };
+
+  window.SpecDeckUI = { extractOperations, resolveServers, buildRequestUrl, buildGroups, buildRequestHeaders };
 
   const getElement = (id) => document.getElementById(id);
   const setText = (id, value) => {
@@ -231,6 +240,23 @@
     });
     serverLabel.append(server);
     form.append(serverLabel);
+    const tokenLabel = create("label", "request-field");
+    tokenLabel.append(create("span", "", "Bearer / API token"));
+    const tokenInput = create("textarea");
+    tokenInput.name = "token";
+    tokenInput.autocomplete = "off";
+    tokenInput.spellcheck = false;
+    tokenInput.placeholder = "Optional access token";
+    tokenInput.value = bearerToken;
+    tokenLabel.append(tokenInput);
+    form.append(tokenLabel);
+    const persistRunnerToken = () => {
+      bearerToken = String(tokenInput.value || "").trim().replace(/^Bearer\s+/i, "");
+      tokenInput.value = bearerToken;
+      if (bearerToken) localStorage.setItem(tokenStorageKey, bearerToken);
+      else localStorage.removeItem(tokenStorageKey);
+    };
+    tokenInput.addEventListener("input", persistRunnerToken);
     const pathValues = {};
     const queryValues = {};
     const headerValues = {};
@@ -256,10 +282,9 @@
     const response = create("pre", "request-response", "Response will appear here.");
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const headers = { ...headerValues };
+      persistRunnerToken();
       const bodyText = bodyInput?.value.trim() || "";
-      if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
-      if (bodyText && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+      const headers = buildRequestHeaders(headerValues, bearerToken, Boolean(bodyText));
       send.disabled = true;
       response.textContent = "Sending request...";
       try {

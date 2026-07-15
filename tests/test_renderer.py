@@ -69,6 +69,7 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
         }};
 
         const operations = window.SpecDeckUI.extractOperations(spec);
+        const groups = window.SpecDeckUI.buildGroups(operations);
         const url = window.SpecDeckUI.buildRequestUrl(
           "/api/v1",
           "/orders/{{order_id}}",
@@ -77,6 +78,7 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
         );
         console.log(JSON.stringify({{
           count: operations.length,
+          groups,
           id: operations[0].id,
           parameters: operations[0].parameters.map((parameter) => ({{
             name: parameter.name,
@@ -94,6 +96,7 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
 
     assert output == {
         "count": 1,
+        "groups": [{"name": "orders", "count": 1}],
         "id": "GET /orders/{order_id}",
         "parameters": [
             {"name": "order_id", "in": "path", "type": "integer"},
@@ -103,6 +106,49 @@ def test_standalone_js_exposes_openapi_helpers() -> None:
         "servers": ["https://api.example.test"],
         "url": "http://localhost/api/v1/orders/42?expand=items",
     }
+
+
+def test_standalone_js_groups_untagged_operations_as_api_with_analysis_groups() -> None:
+    if shutil.which("node") is None:
+        pytest.skip("Node.js is required to execute SpecDeck's browser helpers")
+
+    asset_path = str(files("specdeck.assets").joinpath("specdeck.js"))
+    script = textwrap.dedent(
+        f"""
+        global.window = {{
+          SpecDeck: {{}},
+          location: {{ origin: "http://localhost" }},
+          addEventListener: () => {{}}
+        }};
+        class HTMLElement {{}}
+        class HTMLInputElement extends HTMLElement {{}}
+        class HTMLButtonElement extends HTMLElement {{}}
+        class HTMLTextAreaElement extends HTMLElement {{}}
+        global.HTMLElement = HTMLElement;
+        global.HTMLInputElement = HTMLInputElement;
+        global.HTMLButtonElement = HTMLButtonElement;
+        global.HTMLTextAreaElement = HTMLTextAreaElement;
+        global.document = {{
+          documentElement: {{ dataset: {{ theme: "light" }} }},
+          querySelectorAll: () => [],
+          querySelector: () => null,
+          getElementById: () => null,
+          addEventListener: () => {{}}
+        }};
+        global.localStorage = {{ getItem: () => "", setItem: () => {{}}, removeItem: () => {{}} }};
+        global.fetch = () => Promise.resolve({{ ok: false }});
+        require({json.dumps(asset_path)});
+
+        const operations = window.SpecDeckUI.extractOperations({{
+          paths: {{ "/users": {{ get: {{ responses: {{ "200": {{}} }} }} }} }}
+        }});
+        const analysis = {{ groups: [{{ name: "users", count: 1 }}] }};
+        console.log(JSON.stringify(window.SpecDeckUI.buildGroups(operations, analysis)));
+        """
+    )
+    result = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
+
+    assert json.loads(result.stdout) == [{"name": "API", "count": 1}]
 
 
 def test_render_specdeck_html_escapes_metadata() -> None:

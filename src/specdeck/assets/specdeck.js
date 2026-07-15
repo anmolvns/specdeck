@@ -18,6 +18,8 @@
     return [...parameters.values()];
   };
 
+  const normalizeGroup = (group) => String(group || "API").trim() || "API";
+
   const extractOperations = (spec) => {
     const operations = [];
     Object.entries(spec.paths || {}).forEach(([path, methods]) => {
@@ -32,7 +34,7 @@
           summary: operation.summary || operation.operationId || "",
           description: operation.description || "",
           tags: Array.isArray(operation.tags) ? operation.tags : [],
-          group: Array.isArray(operation.tags) && operation.tags.length ? operation.tags[0] : "API",
+          group: normalizeGroup(Array.isArray(operation.tags) && operation.tags.length ? operation.tags[0] : "API"),
           deprecated: Boolean(operation.deprecated),
           parameters: mergeParameters(pathParameters, Array.isArray(operation.parameters) ? operation.parameters : []),
           requestBody: operation.requestBody || null,
@@ -66,7 +68,10 @@
     return url.toString();
   };
 
-  window.SpecDeckUI = { extractOperations, resolveServers, buildRequestUrl };
+  const buildGroups = (operations) => [...new Set(operations.map((operation) => normalizeGroup(operation.group)))]
+    .map((name) => ({ name, count: operations.filter((operation) => normalizeGroup(operation.group) === name).length }));
+
+  window.SpecDeckUI = { extractOperations, resolveServers, buildRequestUrl, buildGroups };
 
   const getElement = (id) => document.getElementById(id);
   const setText = (id, value) => {
@@ -103,10 +108,7 @@
     const tree = getElement("api-section-tree");
     if (!tree) return;
     clear(tree);
-    const groups = analysis?.groups?.length
-      ? analysis.groups.map((group) => ({ name: group.name, count: group.count }))
-      : [...new Set(operations.map((operation) => operation.group))]
-        .map((name) => ({ name, count: operations.filter((operation) => operation.group === name).length }));
+    const groups = buildGroups(operations);
     if (!groups.length) {
       tree.append(create("p", "nav-loading", "No API sections found."));
       return;

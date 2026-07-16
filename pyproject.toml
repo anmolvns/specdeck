@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "specdeck"
 version = "0.1.0"
-description = "A developer-friendly OpenAPI dashboard powered by Swagger UI."
+description = "A standalone OpenAPI dashboard for large API surfaces."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

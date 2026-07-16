@@ -145,6 +145,15 @@ Run the demo FastAPI app:
 uv run uvicorn examples.fastapi_app:app --reload
 ```
 
+Use `uv run` here so Uvicorn runs inside the project environment and can import
+the local `src/specdeck` package. If you prefer plain `uvicorn`, install the
+package in your active Python environment first:
+
+```bash
+python -m pip install -e ".[dev]"
+uvicorn examples.fastapi_app:app --reload
+```
+
 Then open:
 
 ```text
